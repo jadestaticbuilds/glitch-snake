@@ -120,13 +120,17 @@ let frenzy = false, bonusFoods = [], frenzyTick = 0;
 let exploding = false, particles = [], explodeTimer = null, explodeFrame = 0;
 let themeIndex = 0;
 // JADE SERPENT: the world is fixed (wet stone plate, amber food); the
-// serpent's sheen rotates through four emerald-family arrangements on
-// every bite, the same rotation mechanic as the original palettes.
+// serpent's sheen rotates through the arrangements below on every bite,
+// the same rotation mechanic as the original palettes. The first four
+// are the emerald family; the fifth is the winter entry (ice-blue sheen,
+// snow-white orb) added for the Christmas season, in the rotation
+// year-round like the rest.
 const themes = [
   {bg:'#04150d', grid:'rgba(190,255,220,.07)', a:'#2fd574', b:'#1aa862', food:'#ffb340', orb:'#ffe259', accent:'#2fe8a8'},
   {bg:'#03130f', grid:'rgba(190,255,220,.07)', a:'#2fd5b0', b:'#17a88a', food:'#ffb340', orb:'#ffe259', accent:'#2fd5b0'},
   {bg:'#051505', grid:'rgba(220,255,200,.07)', a:'#7ed957', b:'#4aa832', food:'#ffb340', orb:'#ffe259', accent:'#7ed957'},
-  {bg:'#101303', grid:'rgba(255,240,190,.08)', a:'#d8c95a', b:'#a89a35', food:'#ffb340', orb:'#7df9ff', accent:'#ffe259'}
+  {bg:'#101303', grid:'rgba(255,240,190,.08)', a:'#d8c95a', b:'#a89a35', food:'#ffb340', orb:'#7df9ff', accent:'#ffe259'},
+  {bg:'#060f1e', grid:'rgba(200,230,255,.08)', a:'#a8dcf0', b:'#5fb8e8', food:'#ffb340', orb:'#ffffff', accent:'#bfe9ff'}
 ];
 let best = 0;
 try { best = parseInt(localStorage.getItem('gs-best') || '0', 10) || 0; } catch (e) {}
@@ -484,7 +488,7 @@ function drawSegment(s, i, t) {
 }
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  // Frenzy mode: the background cycles through all four colour themes
+  // Frenzy mode: the background cycles through all colour themes
   // on every move, instead of changing only on a bite.
   if (frenzy) themeIndex = frenzyTick % themes.length;
   const t = themes[themeIndex];
@@ -738,27 +742,31 @@ document.getElementById('soundBtn').addEventListener('click', () => {
   try { localStorage.setItem('gs-sound', soundOn ? 'on' : 'off'); } catch (e) {}
   document.getElementById('soundBtn').textContent = soundOn ? 'Sound: On' : 'Sound: Off';
 });
-document.getElementById('pauseBtn').addEventListener('click', () => {
-  if (!running) return;
-  paused = !paused;
+// The shield deadline is wall-clock (shieldUntil), so shift it by however
+// long the pause lasted; otherwise pausing eats the shield.
+let pausedAt = 0;
+function setPaused(v) {
+  if (paused === v) return;
+  paused = v;
+  if (v) pausedAt = Date.now();
+  else {
+    if (pausedAt && shieldUntil > 0) shieldUntil += Date.now() - pausedAt;
+    pausedAt = 0;
+  }
   document.getElementById('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
   draw();
+}
+document.getElementById('pauseBtn').addEventListener('click', () => {
+  if (!running) return;
+  setPaused(!paused);
 });
 // Pause when the tab is hidden. The run is kept, not ended.
 // Tap the board or Resume to continue.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && running && !paused && !exploding) {
-    paused = true;
-    document.getElementById('pauseBtn').textContent = 'Resume';
-    draw();
-  }
+  if (document.hidden && running && !paused && !exploding) setPaused(true);
 });
 cv.addEventListener('click', () => {
-  if (paused && running && !exploding) {
-    paused = false;
-    document.getElementById('pauseBtn').textContent = 'Pause';
-    draw();
-  }
+  if (paused && running && !exploding) setPaused(false);
 });
 document.addEventListener('keydown', e => {
   const k = { ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0] }[e.key];
